@@ -1,0 +1,48 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["dom", "dom.iterable", "esnext", "webworker"],
+    "allowJs": false,
+    "skipLibCheck": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "preserve",
+    "incremental": true,
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./*"],
+      "@terra/core": ["./packages/core/index.ts"],
+      "@terra/core/*": ["./packages/core/*"],
+      "@terra/renderer": ["./packages/renderer/index.ts"],
+      "@terra/renderer/*": ["./packages/renderer/*"],
+      "@terra/world-config": ["./packages/world-config/index.ts"],
+      "@terra/world-config/*": ["./packages/world-config/*"],
+      "@terra/serialization": ["./packages/serialization/index.ts"],
+      "@terra/serialization/*": ["./packages/serialization/*"],
+      "@terra/export": ["./packages/export/index.ts"],
+      "@terra/export/*": ["./packages/export/*"]
+    }
+  },
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    ".next"
+  ]
+}

@@ -1,0 +1,166 @@
+@import "tailwindcss";
+
+:root {
+  /* User-Defined Luxury Editorial Palette */
+  --terra-java: #231815;          /* Pantone 19-0909 Java Brown — primary dark canvas */
+  --terra-java-deep: #18100e;     /* Deepest velvet espresso shadow */
+  --terra-soil: #4a2e27;          /* Pantone 19-1218 Potting Soil — warm surface & structural tone */
+  --terra-soil-dark: #33201b;     /* Intermediate Studio elevated surface */
+  --terra-sceptre: #4d0e12;       /* Pantone 20-0076 Sceptre Red — deep oxblood luxury accent */
+  --terra-sceptre-soft: #64171c;  /* Hover / highlighted oxblood */
+  --terra-cerulean: #a5bcd6;      /* Pantone 15-4020 Cerulean Blue — atmospheric mist & sky */
+  --terra-cerulean-soft: #c5d5e6; /* Lighter cerulean whisper */
+  --terra-cream: #f5efc6;         /* Pantone 11-0617 Transparent Yellow — luminous buttercream */
+  --terra-cream-soft: #faf6df;    /* Softer airy parchment tint */
+
+  /* Semantic Surface & Ink Roles */
+  --terra-bg: var(--terra-java);
+  --terra-surface: #2b1d19;
+  --terra-elevated: var(--terra-soil-dark);
+
+  --terra-text-primary: var(--terra-cream);
+  --terra-text-secondary: rgba(245, 239, 198, 0.72);
+  --terra-text-muted: rgba(245, 239, 198, 0.46);
+
+  --terra-ink: var(--terra-java);
+  --terra-ink-muted: rgba(35, 24, 21, 0.66);
+
+  /* Hairline Borders */
+  --terra-border: rgba(245, 239, 198, 0.13);
+  --terra-border-strong: rgba(245, 239, 198, 0.28);
+  --terra-border-ink: rgba(35, 24, 21, 0.16);
+  --terra-border-cerulean: rgba(165, 188, 214, 0.28);
+
+  /* Motion Timing Tokens */
+  --motion-micro: 150ms;
+  --motion-control: 200ms;
+  --motion-panel: 300ms;
+  --motion-reveal: 620ms;
+  --motion-editorial: 900ms;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@theme inline {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Cormorant Garamond", Georgia, Cambria, serif;
+  --font-display: "Barlow Condensed", Impact, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background-color: var(--terra-java);
+  color: var(--terra-cream);
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--terra-java);
+  color: var(--terra-cream);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+}
+
+::selection {
+  background-color: var(--terra-sceptre);
+  color: var(--terra-cream);
+}
+
+.font-editorial {
+  font-family: var(--font-serif);
+}
+
+.font-condensed {
+  font-family: var(--font-display);
+}
+
+.font-telemetry {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Delicate architectural scale rule */
+.terra-ruler-ticks {
+  background-image: repeating-linear-gradient(
+    to right,
+    rgba(245, 239, 198, 0.28) 0px,
+    rgba(245, 239, 198, 0.28) 1px,
+    transparent 1px,
+    transparent 14px
+  );
+}
+
+.terra-ruler-ticks-ink {
+  background-image: repeating-linear-gradient(
+    to right,
+    rgba(35, 24, 21, 0.22) 0px,
+    rgba(35, 24, 21, 0.22) 1px,
+    transparent 1px,
+    transparent 14px
+  );
+}
+
+/* Editorial hairline sliders for dark & light floating atelier panels */
+input[type="range"].terra-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.28;
+  outline: none;
+  cursor: pointer;
+  transition: opacity var(--motion-micro) ease;
+}
+
+input[type="range"].terra-slider:hover {
+  opacity: 0.55;
+}
+
+input[type="range"].terra-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: var(--terra-sceptre);
+  border: 1.5px solid var(--terra-cream);
+  box-shadow: 0 0 0 2px rgba(77, 14, 18, 0.16);
+  transition: transform var(--motion-micro) var(--ease-out-expo),
+    background-color var(--motion-micro) ease;
+}
+
+input[type="range"].terra-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.3);
+}
+
+input[type="range"].terra-slider::-moz-range-thumb {
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: var(--terra-sceptre);
+  border: 1.5px solid var(--terra-cream);
+  transition: transform var(--motion-micro) var(--ease-out-expo),
+    background-color var(--motion-micro) ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
