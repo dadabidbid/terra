@@ -59,8 +59,11 @@ export const DEFAULT_WORLD_CONFIG: WorldConfig = {
     },
     visualQuality: 'high',
     vegetationEnabled: true,
+    settlementsEnabled: true,
     cloudsEnabled: true,
     studioBackdrop: 'cerulean',
+    weatherMode: 'clear',
+    fogDensity: 0.42,
   },
 };
 
@@ -125,6 +128,7 @@ export const WORLD_PRESETS: readonly WorldPreset[] = [
       rendering: {
         terrainMaterialStyle: 'mineral',
         waterAppearance: 'dark-slate',
+        fogDensity: 0.48,
         lighting: { sunAzimuth: 215, sunElevation: 24 },
       },
     }),
@@ -246,7 +250,10 @@ export const WORLD_PRESETS: readonly WorldPreset[] = [
       },
       climate: { temperatureBaseline: 0.88, temperatureVariation: 0.22, moisture: 0.14, rainfall: 0.12 },
       water: { seaLevel: 0.32, lakeFrequency: 0.0 },
-      rendering: { lighting: { sunAzimuth: 162, sunElevation: 42 } },
+      rendering: {
+        fogDensity: 0.24,
+        lighting: { sunAzimuth: 162, sunElevation: 42 },
+      },
     }),
   },
   {
@@ -276,6 +283,8 @@ export const WORLD_PRESETS: readonly WorldPreset[] = [
       water: { seaLevel: 0.35, lakeFrequency: 0.6 },
       rendering: {
         waterAppearance: 'dark-slate',
+        weatherMode: 'snow',
+        fogDensity: 0.52,
         lighting: { sunAzimuth: 245, sunElevation: 18 },
       },
     }),
@@ -305,6 +314,7 @@ export const WORLD_PRESETS: readonly WorldPreset[] = [
       },
       climate: { temperatureBaseline: 0.44, moisture: 0.72, rainfall: 0.76 },
       water: { seaLevel: 0.32, lakeFrequency: 0.35 },
+      rendering: { fogDensity: 0.56 },
     }),
   },
 ];

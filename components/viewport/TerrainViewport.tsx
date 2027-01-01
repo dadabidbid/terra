@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Canvas } from '@react-three/fiber';
-import type { SculptOverrides, SculptTool } from '@terra/core';
+import type { SculptOverrides, SculptTool, SettlementSite } from '@terra/core';
 import { CAMERA_PRESETS, type CameraPresetId } from '@terra/renderer';
 import type {
   GeneratedWorldData,
@@ -15,6 +15,7 @@ import { TerrainScene, type SculptSettings, type ViewportProbe } from './Terrain
 
 interface TerrainViewportProps {
   worldData: GeneratedWorldData | null;
+  settlements?: readonly SettlementSite[];
   config: WorldConfig;
   isGenerating: boolean;
   progress: GenerationProgressState | null;
@@ -25,9 +26,14 @@ interface TerrainViewportProps {
   sculptRevision?: number;
   hasEdits?: boolean;
   undoCount?: number;
+  turntable?: boolean;
+  showcaseMode?: boolean;
   onChangeViewMode: (mode: ViewMode) => void;
   onChangeBackdrop: (backdrop: StudioBackdrop) => void;
   onChangeSculpt?: (updater: (prev: SculptSettings) => SculptSettings) => void;
+  onToggleTurntable?: () => void;
+  onTurntableInterrupt?: () => void;
+  onToggleShowcase?: () => void;
   onUndoSculpt?: () => void;
   onClearSculpt?: () => void;
   onProbe: (probe: ViewportProbe | null) => void;
@@ -76,6 +82,7 @@ const STAGE_LABELS: Record<string, string> = {
 
 export function TerrainViewport({
   worldData,
+  settlements = [],
   config,
   isGenerating,
   progress,
@@ -86,9 +93,14 @@ export function TerrainViewport({
   sculptRevision = 0,
   hasEdits = false,
   undoCount = 0,
+  turntable = false,
+  showcaseMode = false,
   onChangeViewMode,
   onChangeBackdrop,
   onChangeSculpt,
+  onToggleTurntable,
+  onTurntableInterrupt,
+  onToggleShowcase,
   onUndoSculpt,
   onClearSculpt,
   onProbe,
@@ -102,13 +114,22 @@ export function TerrainViewport({
     presetId: CameraPresetId;
     seq: number;
   } | null>(null);
+  const [cameraIndex, setCameraIndex] = useState(0);
   const [contextLost, setContextLost] = useState(false);
 
   const backdrop = config.rendering.studioBackdrop ?? 'cerulean';
   const isLight = backdrop !== 'nocturne';
 
   const triggerCameraPreset = (presetId: CameraPresetId) => {
+    const idx = CAMERA_PRESETS.findIndex((p) => p.id === presetId);
+    if (idx >= 0) setCameraIndex(idx);
     setCameraCommand((prev) => ({ presetId, seq: (prev?.seq ?? 0) + 1 }));
+  };
+
+  const cycleMobileCamera = () => {
+    const nextIdx = (cameraIndex + 1) % CAMERA_PRESETS.length;
+    const preset = CAMERA_PRESETS[nextIdx];
+    if (preset) triggerCameraPreset(preset.id);
   };
 
   const inkPrimary = isLight ? 'text-[var(--terra-java)]' : 'text-[var(--terra-cream)]';
@@ -165,10 +186,13 @@ export function TerrainViewport({
             worldData={worldData}
             config={config}
             cameraCommand={cameraCommand}
+            settlements={settlements}
+            turntable={turntable}
             sculpt={sculpt}
             sculptOverrides={sculptOverrides}
             sculptRevision={sculptRevision}
             onProbe={onProbe}
+            onTurntableInterrupt={onTurntableInterrupt}
             onSculptStrokeStart={onSculptStrokeStart}
             onSculptStrokeStep={onSculptStrokeStep}
             onSculptStrokeEnd={onSculptStrokeEnd}
@@ -212,7 +236,7 @@ export function TerrainViewport({
       )}
 
       {/* FLOATING SCULPT ATELIER PILL (elevated cleanly above bottom rail when Sculpt is ON) */}
-      {sculpt?.enabled && onChangeSculpt && (
+      {!showcaseMode && sculpt?.enabled && onChangeSculpt && (
         <div
           className={`pointer-events-auto absolute bottom-16 left-1/2 z-20 flex max-w-[94%] -translate-x-1/2 flex-wrap items-center justify-center gap-1 rounded-full border px-3 py-1.5 shadow-[0_20px_50px_rgba(35,24,21,0.18)] backdrop-blur-xl ${
             isLight
@@ -266,91 +290,200 @@ export function TerrainViewport({
         </div>
       )}
 
-      {/* BOTTOM FLOATING EDITORIAL RAIL (guaranteed legible over dark ocean or bright mist) */}
-      <div
-        className={`pointer-events-none fixed inset-x-0 bottom-0 z-20 bg-gradient-to-t ${bottomScrim} to-transparent px-6 pt-8 pb-5 md:px-10`}
-      >
-        <div className="flex items-end justify-between gap-4">
-          {/* Bottom-left: Frosted Glass View Modes & Camera Angles pill */}
-          <div
-            className={`pointer-events-auto flex flex-wrap items-center gap-x-5 gap-y-2 rounded-full border px-5 py-2 ${glassPill}`}
-          >
-            <div className="flex items-center gap-4">
-              {VIEW_MODES.map((mode) => {
-                const active = config.rendering.viewMode === mode.id;
-                return (
-                  <button
-                    key={mode.id}
-                    type="button"
-                    onClick={() => onChangeViewMode(mode.id)}
-                    className={`relative cursor-pointer pb-1 text-[10px] font-medium tracking-[0.18em] uppercase transition-colors ${
-                      active ? inkPrimary : inkMuted
-                    }`}
-                  >
-                    {mode.label}
-                    {active && (
-                      <span
-                        className={`absolute inset-x-0 bottom-0 h-[1.5px] ${activeUnderline}`}
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            <span className={`hidden h-3.5 w-px sm:inline-block ${hairlineBg}`} />
-
-            <div className="hidden items-center gap-3.5 sm:flex">
-              {CAMERA_PRESETS.map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => triggerCameraPreset(preset.id)}
-                  className={`cursor-pointer pb-1 text-[10px] font-medium tracking-[0.16em] uppercase transition-colors ${inkMuted}`}
-                >
-                  {preset.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Bottom-right: Live Elevation Pill + Pantone Atmosphere Swatches */}
-          <div className="pointer-events-auto flex items-center gap-3">
-            {probe && (
-              <span
-                className={`hidden rounded-full border px-3.5 py-1.5 font-editorial text-sm italic md:inline ${glassPill} ${inkPrimary}`}
-              >
-                {probe.elevationMeters >= 0 ? '+' : ''}
-                {probe.elevationMeters} m
-              </span>
-            )}
-
-            <div
-              className={`flex items-center gap-2 rounded-full border px-3 py-2 ${glassPill}`}
-              title="Switch Studio Atmosphere"
+      {/* MINIMAL FLOATING EXIT PILL WHEN IN UNOBSTRUCTED SHOWCASE MODE */}
+      {showcaseMode && (
+        <div
+          className={`pointer-events-auto fixed right-6 bottom-6 z-30 flex items-center gap-3 rounded-full border px-4 py-2 opacity-50 transition-opacity duration-300 hover:opacity-100 md:right-10 ${glassPill}`}
+        >
+          {onToggleTurntable && (
+            <button
+              type="button"
+              onClick={onToggleTurntable}
+              title="Toggle Cinematic Turntable (T)"
+              className={`flex cursor-pointer items-center gap-2 text-[10px] font-medium tracking-[0.18em] uppercase transition-colors ${
+                turntable
+                  ? isLight
+                    ? 'text-[var(--terra-sceptre)]'
+                    : 'text-[var(--terra-cerulean)]'
+                  : inkMuted
+              }`}
             >
-              {BACKDROP_SWATCHES.map((sw) => {
-                const active = backdrop === sw.id;
-                return (
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  turntable
+                    ? isLight
+                      ? 'animate-pulse bg-[var(--terra-sceptre)]'
+                      : 'animate-pulse bg-[var(--terra-cerulean)]'
+                    : isLight
+                      ? 'bg-[var(--terra-java)]/35'
+                      : 'bg-[var(--terra-cream)]/35'
+                }`}
+              />
+              {turntable ? 'Orbiting' : 'Orbit'}
+            </button>
+          )}
+          {onToggleTurntable && onToggleShowcase && (
+            <span className={`h-3 w-px ${hairlineBg}`} />
+          )}
+          {onToggleShowcase && (
+            <button
+              type="button"
+              onClick={onToggleShowcase}
+              title="Exit Showcase Mode (H or Esc)"
+              className={`cursor-pointer text-[10px] font-medium tracking-[0.18em] uppercase transition-colors ${inkPrimary}`}
+            >
+              Exit Showcase
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* BOTTOM FLOATING EDITORIAL RAIL (guaranteed legible over dark ocean or bright mist) */}
+      {!showcaseMode && (
+        <div
+          className={`pointer-events-none fixed inset-x-0 bottom-0 z-20 bg-gradient-to-t ${bottomScrim} to-transparent px-4 pt-6 pb-[max(1rem,env(safe-area-inset-bottom))] md:px-10 md:pt-8 md:pb-5`}
+        >
+          <div className="flex flex-wrap items-end justify-between gap-2.5 md:gap-4">
+            {/* Bottom-left: Frosted Glass View Modes & Camera Angles pill */}
+            <div
+              className={`pointer-events-auto flex flex-wrap items-center gap-x-3.5 gap-y-1.5 rounded-full border px-3.5 py-1.5 sm:gap-x-5 sm:px-5 sm:py-2 ${glassPill}`}
+            >
+              <div className="flex items-center gap-2.5 sm:gap-4">
+                {VIEW_MODES.map((mode) => {
+                  const active = config.rendering.viewMode === mode.id;
+                  return (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => onChangeViewMode(mode.id)}
+                      className={`relative cursor-pointer pb-1 text-[9px] font-medium tracking-[0.14em] uppercase transition-colors sm:text-[10px] sm:tracking-[0.18em] ${
+                        active ? inkPrimary : inkMuted
+                      }`}
+                    >
+                      {mode.label}
+                      {active && (
+                        <span
+                          className={`absolute inset-x-0 bottom-0 h-[1.5px] ${activeUnderline}`}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <span className={`h-3 w-px sm:h-3.5 ${hairlineBg}`} />
+
+              {/* Mobile compact camera angle cycler */}
+              <button
+                type="button"
+                onClick={cycleMobileCamera}
+                className={`cursor-pointer pb-1 text-[9px] font-medium tracking-[0.14em] uppercase transition-colors sm:hidden ${inkMuted}`}
+                title="Cycle camera angle"
+              >
+                {CAMERA_PRESETS[cameraIndex]?.label ?? 'Angle'}
+              </button>
+
+              <div className="hidden items-center gap-3.5 sm:flex">
+                {CAMERA_PRESETS.map((preset) => (
                   <button
-                    key={sw.id}
+                    key={preset.id}
                     type="button"
-                    onClick={() => onChangeBackdrop(sw.id)}
-                    aria-label={sw.label}
-                    title={sw.label}
-                    className={`h-3.5 w-3.5 cursor-pointer rounded-full border transition-transform duration-200 ${
-                      active
-                        ? 'scale-120 border-[var(--terra-sceptre)] ring-1 ring-[var(--terra-sceptre)]/45'
-                        : 'border-black/25 opacity-85 hover:opacity-100'
-                    }`}
-                    style={{ backgroundColor: sw.color }}
-                  />
-                );
-              })}
+                    onClick={() => triggerCameraPreset(preset.id)}
+                    className={`cursor-pointer pb-1 text-[10px] font-medium tracking-[0.16em] uppercase transition-colors ${inkMuted}`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Bottom-right: Live Elevation Pill + Showcase Controls + Pantone Atmosphere Swatches */}
+            <div className="pointer-events-auto flex items-center gap-2.5">
+              {probe && (
+                <span
+                  className={`hidden rounded-full border px-3.5 py-1.5 font-editorial text-sm italic lg:inline ${glassPill} ${inkPrimary}`}
+                >
+                  {probe.elevationMeters >= 0 ? '+' : ''}
+                  {probe.elevationMeters} m
+                </span>
+              )}
+
+              {(onToggleTurntable || onToggleShowcase) && (
+                <div
+                  className={`flex items-center gap-3 rounded-full border px-3.5 py-1.5 ${glassPill}`}
+                >
+                  {onToggleTurntable && (
+                    <button
+                      type="button"
+                      onClick={onToggleTurntable}
+                      title="Cinematic Turntable Orbit (T)"
+                      className={`flex cursor-pointer items-center gap-1.5 text-[10px] font-medium tracking-[0.16em] uppercase transition-colors ${
+                        turntable
+                          ? isLight
+                            ? 'text-[var(--terra-sceptre)]'
+                            : 'text-[var(--terra-cerulean)]'
+                          : inkMuted
+                      }`}
+                    >
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full transition-colors ${
+                          turntable
+                            ? isLight
+                              ? 'animate-pulse bg-[var(--terra-sceptre)]'
+                              : 'animate-pulse bg-[var(--terra-cerulean)]'
+                            : isLight
+                              ? 'bg-[var(--terra-java)]/30'
+                              : 'bg-[var(--terra-cream)]/30'
+                        }`}
+                      />
+                      Orbit
+                    </button>
+                  )}
+
+                  {onToggleTurntable && onToggleShowcase && (
+                    <span className={`h-3 w-px ${hairlineBg}`} />
+                  )}
+
+                  {onToggleShowcase && (
+                    <button
+                      type="button"
+                      onClick={onToggleShowcase}
+                      title="Unobstructed Showcase Mode (H)"
+                      className={`cursor-pointer text-[10px] font-medium tracking-[0.16em] uppercase transition-colors ${inkMuted}`}
+                    >
+                      Showcase
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <div
+                className={`flex items-center gap-2 rounded-full border px-3 py-2 ${glassPill}`}
+                title="Switch Studio Atmosphere"
+              >
+                {BACKDROP_SWATCHES.map((sw) => {
+                  const active = backdrop === sw.id;
+                  return (
+                    <button
+                      key={sw.id}
+                      type="button"
+                      onClick={() => onChangeBackdrop(sw.id)}
+                      aria-label={sw.label}
+                      title={sw.label}
+                      className={`h-3.5 w-3.5 cursor-pointer rounded-full border transition-transform duration-200 ${
+                        active
+                          ? 'scale-120 border-[var(--terra-sceptre)] ring-1 ring-[var(--terra-sceptre)]/45'
+                          : 'border-black/25 opacity-85 hover:opacity-100'
+                      }`}
+                      style={{ backgroundColor: sw.color }}
+                    />
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

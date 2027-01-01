@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { IconMenu } from '@/components/shared/Icons';
 
 const NAV_LINKS = [
@@ -13,6 +13,15 @@ const NAV_LINKS = [
 export function WebsiteNav() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen]);
 
   return (
     <header className="pointer-events-none fixed inset-x-0 top-0 z-40 px-6 pt-5 md:px-10">
@@ -73,7 +82,7 @@ export function WebsiteNav() {
       </div>
 
       {mobileOpen && (
-        <div className="pointer-events-auto mx-auto mt-3 max-w-sm border border-[var(--terra-cream)]/18 bg-[var(--terra-java)]/94 px-6 py-6 shadow-2xl backdrop-blur-xl md:hidden">
+        <div className="pointer-events-auto mx-auto mt-3 max-w-sm rounded-2xl border border-[var(--terra-cream)]/18 bg-[var(--terra-java)]/94 px-6 py-6 shadow-2xl backdrop-blur-xl md:hidden">
           <div className="flex flex-col gap-5">
             {NAV_LINKS.map((item) => (
               <Link

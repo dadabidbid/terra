@@ -200,28 +200,46 @@ export function generateLandmassMask(
 
   const falloffExp = 1.55 + config.edgeFalloff * 1.45;
   const continentalBias = (config.continentalness - 0.5) * 0.22;
+  const coastScale = 0.45 + config.coastlineComplexity * 0.75;
+
+  // Precompute per-island trig & reciprocals outside the O(resolution^2) pixel loop
+  const precomputedIslands = islands.map((isle) => ({
+    id: isle.id,
+    x: isle.x,
+    y: isle.y,
+    weight: isle.weight,
+    cosA: Math.cos(isle.angle),
+    sinA: Math.sin(isle.angle),
+    invStretchX: 1 / isle.stretchX,
+    invStretchY: 1 / isle.stretchY,
+    invRadius: 1 / Math.max(0.08, isle.radius),
+  }));
+  const islandLen = precomputedIslands.length;
+  const invResMinus1 = 1 / (resolution - 1);
 
   for (let y = 0; y < resolution; y += 1) {
-    const ny = (y / (resolution - 1)) * 2 - 1;
+    const ny = y * invResMinus1 * 2 - 1;
+    const absNy = ny < 0 ? -ny : ny;
+    const row = y * resolution;
+
     for (let x = 0; x < resolution; x += 1) {
-      const nx = (x / (resolution - 1)) * 2 - 1;
-      const idx = y * resolution + x;
+      const nx = x * invResMinus1 * 2 - 1;
+      const idx = row + x;
 
       let best = 0;
       let second = 0;
       let bestId = -1;
 
-      for (let c = 0; c < islands.length; c += 1) {
-        const isle = islands[c]!;
+      for (let c = 0; c < islandLen; c += 1) {
+        const isle = precomputedIslands[c]!;
         const dx = nx - isle.x;
         const dy = ny - isle.y;
-        const cosA = Math.cos(isle.angle);
-        const sinA = Math.sin(isle.angle);
-        const rx = (dx * cosA + dy * sinA) / isle.stretchX;
-        const ry = (-dx * sinA + dy * cosA) / isle.stretchY;
+        const rx = (dx * isle.cosA + dy * isle.sinA) * isle.invStretchX;
+        const ry = (-dx * isle.sinA + dy * isle.cosA) * isle.invStretchY;
 
-        const d = Math.hypot(rx, ry) / Math.max(0.08, isle.radius);
-        const contrib = Math.max(0, 1 - Math.pow(d, falloffExp)) * isle.weight;
+        const d = Math.sqrt(rx * rx + ry * ry) * isle.invRadius;
+        if (d >= 1) continue;
+        const contrib = (1 - Math.pow(d, falloffExp)) * isle.weight;
 
         if (contrib > best) {
           second = best;
@@ -232,18 +250,26 @@ export function generateLandmassMask(
         }
       }
 
+      if (best <= 0) {
+        mask[idx] = 0;
+        continue;
+      }
+
       // Carve a crisp strait trough wherever two island halos approach each other
-      const straitCarve = count > 1 && second > 0.015 ? Math.min(best, second) * 1.45 : 0;
-      const cleanRadial = Math.max(0, best - straitCarve);
+      const straitCarve = count > 1 && second > 0.015 ? (best < second ? best : second) * 1.45 : 0;
+      const cleanRadial = best > straitCarve ? best - straitCarve : 0;
 
-      const coastInfluence = smoothstep(0.04, 0.5, cleanRadial);
-      const coastPerturb =
-        (warpedCoast(nx, ny) * 0.26 + microCoast(nx, ny) * 0.08) *
-        (0.45 + config.coastlineComplexity * 0.75) *
-        coastInfluence;
+      // Skip expensive domain-warped coastline noise in deep ocean where coastInfluence === 0
+      let coastPerturb = 0;
+      if (cleanRadial > 0.04) {
+        const coastInfluence = smoothstep(0.04, 0.5, cleanRadial);
+        coastPerturb =
+          (warpedCoast(nx, ny) * 0.26 + microCoast(nx, ny) * 0.08) * coastScale * coastInfluence;
+      }
 
-      const edgeDist = Math.max(Math.abs(nx), Math.abs(ny));
-      const rimAttenuation = 1 - smoothstep(0.82, 0.985, edgeDist);
+      const absNx = nx < 0 ? -nx : nx;
+      const edgeDist = absNx > absNy ? absNx : absNy;
+      const rimAttenuation = edgeDist <= 0.82 ? 1 : 1 - smoothstep(0.82, 0.985, edgeDist);
 
       const combined = clamp01(
         (cleanRadial + coastPerturb + continentalBias * cleanRadial) * rimAttenuation

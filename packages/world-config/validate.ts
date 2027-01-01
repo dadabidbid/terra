@@ -1,4 +1,4 @@
-import type { HeightmapResolution, WorldConfig } from './types';
+import type { HeightmapResolution, WeatherMode, WorldConfig } from './types';
 
 export interface ConfigValidationIssue {
   path: string;
@@ -11,6 +11,7 @@ export interface ConfigValidationResult {
 }
 
 const VALID_RESOLUTIONS = new Set<HeightmapResolution>([128, 256, 512, 1024]);
+const VALID_WEATHER_MODES = new Set<WeatherMode>(['clear', 'rain', 'snow']);
 
 function isFiniteInRange(value: number, min: number, max: number): boolean {
   return Number.isFinite(value) && value >= min && value <= max;
@@ -82,6 +83,20 @@ export function validateWorldConfig(config: WorldConfig): ConfigValidationResult
 
   if (!isFiniteInRange(config.climate.moisture, 0, 1)) {
     issues.push({ path: 'climate.moisture', message: 'Moisture must be within [0, 1].' });
+  }
+
+  if (!VALID_WEATHER_MODES.has(config.rendering.weatherMode)) {
+    issues.push({
+      path: 'rendering.weatherMode',
+      message: 'Weather mode must be clear, rain, or snow.',
+    });
+  }
+
+  if (!isFiniteInRange(config.rendering.fogDensity, 0, 1)) {
+    issues.push({
+      path: 'rendering.fogDensity',
+      message: 'Fog density must be within [0, 1].',
+    });
   }
 
   return {

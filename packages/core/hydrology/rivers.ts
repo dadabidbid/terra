@@ -75,10 +75,13 @@ export function generateFlowRivers(
   let riverCount = 0;
   let riverCells = 0;
   const maxSteps = res * 3;
+  // Single reusable visited buffer across all springs (avoids 7x 1MB allocations at 1024²)
+  const visited = new Uint16Array(res * res);
+  let visitStamp = 0;
 
   for (const spring of springs) {
+    visitStamp += 1;
     const path: number[] = [];
-    const visited = new Uint8Array(res * res);
 
     let cx = spring.x;
     let cy = spring.y;
@@ -86,8 +89,8 @@ export function generateFlowRivers(
 
     for (let step = 0; step < maxSteps; step += 1) {
       const idx = cy * res + cx;
-      if (visited[idx]) break;
-      visited[idx] = 1;
+      if (visited[idx] === visitStamp) break;
+      visited[idx] = visitStamp;
       path.push(idx);
 
       const wm = waterMask[idx] ?? 0;
@@ -110,7 +113,7 @@ export function generateFlowRivers(
         const ny = cy + DY[d]!;
         if (nx <= 1 || nx >= res - 2 || ny <= 1 || ny >= res - 2) continue;
         const nIdx = ny * res + nx;
-        if (visited[nIdx]) continue;
+        if (visited[nIdx] === visitStamp) continue;
 
         const nh = heights[nIdx] ?? curH;
         const nCoast = coastDistance[nIdx] ?? curCoast;

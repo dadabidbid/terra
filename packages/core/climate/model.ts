@@ -80,7 +80,8 @@ export function computeClimateFields(
   waterMask: Uint8Array,
   seaLevel: number,
   config: ClimateConfig,
-  rng: SeededRandom
+  rng: SeededRandom,
+  precomputedCoastDist?: Float32Array
 ): ClimateFields {
   const res = heightmap.resolution;
   const count = res * res;
@@ -88,7 +89,7 @@ export function computeClimateFields(
   const moistureMap = new Float32Array(count);
   const rainfallMap = new Float32Array(count);
 
-  const coastDist = computeCoastDistanceField(res, waterMask);
+  const coastDist = precomputedCoastDist ?? computeCoastDistanceField(res, waterMask);
 
   const tempNoise = createFbm2D(createSimplexNoise2D(rng.nextUint32()), {
     frequency: 1.65,

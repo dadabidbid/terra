@@ -25,23 +25,32 @@ export function createFbm2D(
   baseNoise: Noise2D,
   options: Partial<FbmOptions> = {}
 ): Noise2D {
-  const cfg: FbmOptions = { ...DEFAULT_FBM_OPTIONS, ...options };
-  const octaves = Math.max(1, Math.floor(cfg.octaves));
+  const baseFreq = options.frequency ?? DEFAULT_FBM_OPTIONS.frequency;
+  const amplitude = options.amplitude ?? DEFAULT_FBM_OPTIONS.amplitude;
+  const octaves = Math.max(1, Math.floor(options.octaves ?? DEFAULT_FBM_OPTIONS.octaves));
+  const persistence = options.persistence ?? DEFAULT_FBM_OPTIONS.persistence;
+  const lacunarity = options.lacunarity ?? DEFAULT_FBM_OPTIONS.lacunarity;
+
+  let maxAmplitude = 0;
+  let a = 1.0;
+  for (let o = 0; o < octaves; o += 1) {
+    maxAmplitude += a;
+    a *= persistence;
+  }
+  const normScale = maxAmplitude > 0 ? amplitude / maxAmplitude : 0;
 
   return (x: number, y: number): number => {
     let sum = 0;
-    let maxAmplitude = 0;
-    let frequency = cfg.frequency;
+    let frequency = baseFreq;
     let octaveAmp = 1.0;
 
     for (let o = 0; o < octaves; o += 1) {
       sum += baseNoise(x * frequency, y * frequency) * octaveAmp;
-      maxAmplitude += octaveAmp;
-      frequency *= cfg.lacunarity;
-      octaveAmp *= cfg.persistence;
+      frequency *= lacunarity;
+      octaveAmp *= persistence;
     }
 
-    return maxAmplitude > 0 ? (sum / maxAmplitude) * cfg.amplitude : 0;
+    return sum * normScale;
   };
 }
 
@@ -52,28 +61,39 @@ export function createRidgedFbm2D(
   baseNoise: Noise2D,
   options: Partial<FbmOptions> = {}
 ): Noise2D {
-  const cfg: FbmOptions = { ...DEFAULT_FBM_OPTIONS, ...options };
-  const octaves = Math.max(1, Math.floor(cfg.octaves));
+  const baseFreq = options.frequency ?? DEFAULT_FBM_OPTIONS.frequency;
+  const amplitude = options.amplitude ?? DEFAULT_FBM_OPTIONS.amplitude;
+  const octaves = Math.max(1, Math.floor(options.octaves ?? DEFAULT_FBM_OPTIONS.octaves));
+  const persistence = options.persistence ?? DEFAULT_FBM_OPTIONS.persistence;
+  const lacunarity = options.lacunarity ?? DEFAULT_FBM_OPTIONS.lacunarity;
+
+  let maxAmplitude = 0;
+  let a = 1.0;
+  for (let o = 0; o < octaves; o += 1) {
+    maxAmplitude += a;
+    a *= persistence;
+  }
+  const normScale = maxAmplitude > 0 ? amplitude / maxAmplitude : 0;
 
   return (x: number, y: number): number => {
     let sum = 0;
-    let maxAmplitude = 0;
-    let frequency = cfg.frequency;
+    let frequency = baseFreq;
     let octaveAmp = 1.0;
     let weight = 1.0;
 
     for (let o = 0; o < octaves; o += 1) {
-      const n = 1.0 - Math.abs(baseNoise(x * frequency, y * frequency));
+      const raw = baseNoise(x * frequency, y * frequency);
+      const n = 1.0 - (raw < 0 ? -raw : raw);
       const signal = n * n * weight;
-      weight = Math.min(1.0, Math.max(0.0, signal * 2.0));
+      const w2 = signal * 2.0;
+      weight = w2 > 1.0 ? 1.0 : w2 < 0.0 ? 0.0 : w2;
 
       sum += signal * octaveAmp;
-      maxAmplitude += octaveAmp;
-      frequency *= cfg.lacunarity;
-      octaveAmp *= cfg.persistence;
+      frequency *= lacunarity;
+      octaveAmp *= persistence;
     }
 
-    return maxAmplitude > 0 ? (sum / maxAmplitude) * cfg.amplitude : 0;
+    return sum * normScale;
   };
 }
 
@@ -87,6 +107,7 @@ export function createDomainWarpedNoise2D(
   options: Partial<DomainWarpOptions> = {}
 ): Noise2D {
   const cfg: DomainWarpOptions = { ...DEFAULT_WARP_OPTIONS, ...options };
+  const strength = cfg.strength;
 
   const warpNoiseX = createFbm2D(createSimplexNoise2D(`warp-x::${String(seed)}`), {
     frequency: cfg.frequency,
@@ -105,8 +126,8 @@ export function createDomainWarpedNoise2D(
   });
 
   return (x: number, y: number): number => {
-    const dx = warpNoiseX(x + 5.2, y + 1.3) * cfg.strength;
-    const dy = warpNoiseY(x - 2.8, y + 8.7) * cfg.strength;
+    const dx = warpNoiseX(x + 5.2, y + 1.3) * strength;
+    const dy = warpNoiseY(x - 2.8, y + 8.7) * strength;
     return baseNoise(x + dx, y + dy);
   };
 }

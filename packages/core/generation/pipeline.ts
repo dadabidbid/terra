@@ -124,21 +124,22 @@ export function generateWorld(
     }
   }
 
-  // Stage 5: Climate Calculation (temperature, moisture, rainfall)
+  // Stage 5: Climate Calculation (temperature, moisture, rainfall) — reuse single coast distance pass
   checkCancelled(options);
   reportStage('climate', options);
+  const coastDistance = computeCoastDistanceField(res, waterMask);
   const { temperatureMap, moistureMap } = computeClimateFields(
     heightmap,
     waterMask,
     seaLevel,
     config.climate,
-    climateRng
+    climateRng,
+    coastDistance
   );
 
   // Stage 6: Inland Hydrology — Natural Valley Lakes + Watershed-to-Sea Rivers
   checkCancelled(options);
   reportStage('hydrology', options);
-  const coastDistance = computeCoastDistanceField(res, waterMask);
   applyBasicInlandLakes(
     heightmap,
     waterMask,

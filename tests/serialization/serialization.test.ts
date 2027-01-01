@@ -39,6 +39,8 @@ describe('world configuration serialization and import', () => {
     expect(parsed.config.general.seed).toBe('LEGACY-99');
     expect(parsed.config.water.seaLevel).toBe(0.42);
     expect(parsed.config.terrain.elevationScale).toBe(DEFAULT_WORLD_CONFIG.terrain.elevationScale);
+    expect(parsed.config.rendering.weatherMode).toBe(DEFAULT_WORLD_CONFIG.rendering.weatherMode);
+    expect(parsed.config.rendering.fogDensity).toBe(DEFAULT_WORLD_CONFIG.rendering.fogDensity);
   });
 
   it('rejects malformed JSON and out-of-range parameters safely', () => {

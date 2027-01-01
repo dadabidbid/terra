@@ -12,11 +12,13 @@ import {
   classifyBiomeMap,
   cloneSculptOverrides,
   createSculptOverrides,
+  generateProceduralSettlements,
   hasSculptEdits,
   hashSeed,
   resampleSculptOverrides,
   type SculptOverrides,
   type SculptTool,
+  type SettlementKind,
 } from '@terra/core';
 import { captureCanvasPngBlob } from '@terra/export';
 import { loadWorldFromDb, saveWorldToDb } from '@terra/serialization';
@@ -32,6 +34,7 @@ import {
   type ViewMode,
   type VisualQuality,
   type WaterAppearance,
+  type WeatherMode,
   type WorldConfig,
 } from '@terra/world-config';
 import type { SculptSettings, ViewportProbe } from '@/components/viewport/TerrainScene';
@@ -130,6 +133,8 @@ export function StudioShell() {
   // Floating atelier sheet: null = pure full-bleed 3D canvas!
   const [openTab, setOpenTab] = useState<StudioTab | null>(null);
   const [monographOpen, setMonographOpen] = useState(false);
+  const [turntable, setTurntable] = useState(false);
+  const [showcaseMode, setShowcaseMode] = useState(false);
 
   const [autoRegenerate, setAutoRegenerate] = useState(true);
   const [seedCounter, setSeedCounter] = useState(1);
@@ -424,6 +429,28 @@ export function StudioShell() {
     }));
   }, []);
 
+  const handleToggleTurntable = useCallback(() => {
+    setTurntable((prev) => {
+      const next = !prev;
+      if (next) {
+        setSculpt((s) => (s.enabled ? { ...s, enabled: false } : s));
+      }
+      return next;
+    });
+  }, []);
+
+  const handleToggleShowcase = useCallback(() => {
+    setShowcaseMode((prev) => {
+      const next = !prev;
+      if (next) {
+        setOpenTab(null);
+        setMonographOpen(false);
+        setSculpt((s) => (s.enabled ? { ...s, enabled: false } : s));
+      }
+      return next;
+    });
+  }, []);
+
   const handleSaveWorld = async () => {
     if (!metadata) return;
     setSaveState('saving');
@@ -472,6 +499,7 @@ export function StudioShell() {
         setProjectsOpen(false);
         setExportOpen(false);
         setOpenTab(null);
+        setShowcaseMode(false);
         return;
       }
 
@@ -484,6 +512,8 @@ export function StudioShell() {
 
       const key = event.key.toLowerCase();
       if (key === 'g') triggerManualGenerate();
+      else if (key === 't') handleToggleTurntable();
+      else if (key === 'h') handleToggleShowcase();
       else if (key === '1') handleViewMode('biome');
       else if (key === '2') handleViewMode('elevation');
       else if (key === '3') handleViewMode('temperature');
@@ -494,7 +524,15 @@ export function StudioShell() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [metadata, saveState, triggerManualGenerate, handleViewMode, handleSculptUndo]);
+  }, [
+    metadata,
+    saveState,
+    triggerManualGenerate,
+    handleViewMode,
+    handleSculptUndo,
+    handleToggleTurntable,
+    handleToggleShowcase,
+  ]);
 
   const applyPreset = (presetId: string) => {
     const found = WORLD_PRESETS.find((p) => p.id === presetId);
@@ -602,6 +640,21 @@ export function StudioShell() {
       .slice(0, 6);
   }, [metadata]);
 
+  const settlements = useMemo(() => {
+    void sculptRevision;
+    if (!worldData || !config.rendering.settlementsEnabled) return [];
+    return generateProceduralSettlements(worldData, {
+      seed: config.general.seed,
+      seaLevel: config.water.seaLevel,
+    });
+  }, [
+    worldData,
+    config.general.seed,
+    config.water.seaLevel,
+    config.rendering.settlementsEnabled,
+    sculptRevision,
+  ]);
+
   const activeTabMeta = STUDIO_TABS.find((t) => t.id === openTab) ?? null;
 
   // Adaptive haute-couture chrome styling with guaranteed frosted contrast over dark water or bright sky
@@ -625,12 +678,13 @@ export function StudioShell() {
   const activeBar = isLight ? 'bg-[var(--terra-sceptre)]' : 'bg-[var(--terra-cerulean)]';
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden select-none">
+    <div className="relative h-dvh w-screen overflow-hidden select-none">
       {/* 100% FULL-BLEED 3D WORLD VIEWPORT */}
       <div className="fixed inset-0 z-0">
         <ViewportErrorBoundary>
           <TerrainViewport
             worldData={worldData}
+            settlements={settlements}
             config={config}
             isGenerating={isGenerating}
             progress={progress}
@@ -641,9 +695,14 @@ export function StudioShell() {
             sculptRevision={sculptRevision}
             hasEdits={hasEdits}
             undoCount={undoCount}
+            turntable={turntable}
+            showcaseMode={showcaseMode}
             onChangeViewMode={handleViewMode}
             onChangeBackdrop={handleBackdropChange}
             onChangeSculpt={setSculpt}
+            onToggleTurntable={handleToggleTurntable}
+            onTurntableInterrupt={() => setTurntable(false)}
+            onToggleShowcase={handleToggleShowcase}
             onUndoSculpt={handleSculptUndo}
             onClearSculpt={() => {
               clearAllSculptEdits(true);
@@ -660,13 +719,14 @@ export function StudioShell() {
       </div>
 
       {/* FLOATING EDITORIAL HEADER (Frosted glass capsules + feather mist scrim for 100% contrast) */}
+      {!showcaseMode && (
       <header
-        className={`pointer-events-none fixed inset-x-0 top-0 z-30 bg-gradient-to-b ${topScrim} to-transparent px-6 pt-5 pb-8 md:px-10`}
+        className={`pointer-events-none fixed inset-x-0 top-0 z-30 bg-gradient-to-b ${topScrim} to-transparent px-4 pt-3.5 pb-6 md:px-10 md:pt-5 md:pb-8`}
       >
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-2.5 md:gap-3">
           {/* Top-left: TERRA wordmark + editable italic serif title in subtle glass pill */}
           <div
-            className={`pointer-events-auto flex items-center gap-3.5 rounded-full border px-5 py-2 ${glassPill}`}
+            className={`pointer-events-auto flex items-center gap-3 rounded-full border px-4 py-1.5 sm:gap-3.5 sm:px-5 sm:py-2 ${glassPill}`}
           >
             <Link
               href="/"
@@ -731,7 +791,13 @@ export function StudioShell() {
           >
             <button
               type="button"
-              onClick={() => setOpenTab((cur) => (cur ? null : 'landmass'))}
+              onClick={() => {
+                setOpenTab((cur) => {
+                  const next = cur ? null : 'landmass';
+                  if (next) setMonographOpen(false);
+                  return next;
+                });
+              }}
               className={`cursor-pointer px-1 text-[10px] font-medium tracking-[0.18em] uppercase lg:hidden ${inkPrimary}`}
             >
               {openTab ? 'Close' : 'Atelier'}
@@ -747,7 +813,13 @@ export function StudioShell() {
 
             <button
               type="button"
-              onClick={() => setSculpt((prev) => ({ ...prev, enabled: !prev.enabled }))}
+              onClick={() =>
+                setSculpt((prev) => {
+                  const nextEnabled = !prev.enabled;
+                  if (nextEnabled) setTurntable(false);
+                  return { ...prev, enabled: nextEnabled };
+                })
+              }
               className={`cursor-pointer rounded-full px-3 py-1 text-[10px] font-medium tracking-[0.16em] uppercase transition-all ${
                 sculpt.enabled
                   ? 'bg-[var(--terra-sceptre)] text-[var(--terra-cream)]'
@@ -789,7 +861,15 @@ export function StudioShell() {
 
             <button
               type="button"
-              onClick={() => setMonographOpen((v) => !v)}
+              onClick={() =>
+                setMonographOpen((v) => {
+                  const next = !v;
+                  if (next && typeof window !== 'undefined' && window.innerWidth < 768) {
+                    setOpenTab(null);
+                  }
+                  return next;
+                })
+              }
               aria-label="Toggle world monograph"
               title="World Monograph"
               className={`flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border font-editorial text-xs italic transition-colors ${
@@ -805,11 +885,12 @@ export function StudioShell() {
           </div>
         </div>
       </header>
+      )}
 
       {/* FLOATING LEFT ATELIER DRAWER (glides open only when a tab is chosen) */}
-      {openTab && activeTabMeta && (
+      {!showcaseMode && openTab && activeTabMeta && (
         <aside
-          className={`fixed top-20 bottom-16 left-6 z-20 flex w-[min(22rem,calc(100vw-3rem))] flex-col border shadow-[0_28px_80px_rgba(35,24,21,0.18)] backdrop-blur-xl transition-all duration-300 md:left-10 ${panelSurface}`}
+          className={`fixed top-16 bottom-20 left-4 z-20 flex w-[min(22rem,calc(100vw-2rem))] flex-col border shadow-[0_28px_80px_rgba(35,24,21,0.18)] backdrop-blur-xl transition-all duration-300 md:top-20 md:bottom-16 md:left-10 ${panelSurface}`}
         >
           {/* Drawer Header with Cartier-inspired Close × */}
           <div className={`flex items-baseline justify-between border-b px-6 py-5 ${hairline}`}>
@@ -1456,6 +1537,42 @@ export function StudioShell() {
                 />
 
                 <AtelierOptionList
+                  label="Weather (Live)"
+                  columns={3}
+                  light={isLight}
+                  options={
+                    [
+                      { id: 'clear', label: 'Clear' },
+                      { id: 'rain', label: 'Rain' },
+                      { id: 'snow', label: 'Snow' },
+                    ] as readonly { id: WeatherMode; label: string }[]
+                  }
+                  value={config.rendering.weatherMode ?? 'clear'}
+                  onChange={(weatherMode) =>
+                    updateConfig((prev) => ({
+                      ...prev,
+                      rendering: { ...prev.rendering, weatherMode },
+                    }))
+                  }
+                />
+
+                <AtelierSlider
+                  label="Mist & Fog Density (Live)"
+                  value={config.rendering.fogDensity ?? 0.42}
+                  min={0}
+                  max={1}
+                  step={0.02}
+                  display={`${Math.round((config.rendering.fogDensity ?? 0.42) * 100)}%`}
+                  light={isLight}
+                  onChange={(fogDensity) =>
+                    updateConfig((prev) => ({
+                      ...prev,
+                      rendering: { ...prev.rendering, fogDensity },
+                    }))
+                  }
+                />
+
+                <AtelierOptionList
                   label="Terrain Finish (Live)"
                   columns={3}
                   light={isLight}
@@ -1527,6 +1644,18 @@ export function StudioShell() {
                     }
                   />
                   <AtelierToggle
+                    label="Settlements & Landmarks"
+                    caption="Harbors, river-valley villages, and ridge watchtowers."
+                    checked={config.rendering.settlementsEnabled ?? true}
+                    light={isLight}
+                    onChange={(settlementsEnabled) =>
+                      updateConfig((prev) => ({
+                        ...prev,
+                        rendering: { ...prev.rendering, settlementsEnabled },
+                      }))
+                    }
+                  />
+                  <AtelierToggle
                     label="Atmospheric Clouds"
                     caption="High-altitude drifting translucent cloud clusters."
                     checked={config.rendering.cloudsEnabled}
@@ -1537,6 +1666,18 @@ export function StudioShell() {
                         rendering: { ...prev.rendering, cloudsEnabled },
                       }))
                     }
+                  />
+                  <AtelierToggle
+                    label="Cinematic Turntable"
+                    caption="Slow orbital showcase rotation (press T to toggle)."
+                    checked={turntable}
+                    light={isLight}
+                    onChange={(next) => {
+                      if (next) {
+                        setSculpt((s) => (s.enabled ? { ...s, enabled: false } : s));
+                      }
+                      setTurntable(next);
+                    }}
                   />
                 </div>
 
@@ -1566,9 +1707,9 @@ export function StudioShell() {
       )}
 
       {/* FLOATING RIGHT WORLD MONOGRAPH (Exhibition Placard Inspector) */}
-      {monographOpen && (
+      {!showcaseMode && monographOpen && (
         <aside
-          className={`fixed top-20 right-6 z-20 w-72 border p-6 shadow-[0_28px_80px_rgba(35,24,21,0.16)] backdrop-blur-xl md:right-10 ${panelSurface}`}
+          className={`fixed top-16 right-4 z-20 max-h-[calc(100dvh-9.5rem)] w-[min(18rem,calc(100vw-2rem))] overflow-y-auto border p-5 shadow-[0_28px_80px_rgba(35,24,21,0.16)] backdrop-blur-xl md:top-20 md:right-10 md:w-72 md:p-6 ${panelSurface}`}
         >
           <div className={`flex items-baseline justify-between border-b pb-4 ${hairline}`}>
             <div>
@@ -1620,6 +1761,31 @@ export function StudioShell() {
               value={metadata ? `${metadata.generationTimeMs.toFixed(0)} ms` : '—'}
             />
           </dl>
+
+          {settlements.length > 0 && (
+            <div className={`mt-5 border-t pt-4 ${hairline}`}>
+              <span className="block text-[9px] tracking-[0.24em] uppercase opacity-55">
+                Settlements &amp; Landmarks
+              </span>
+              <ul className="mt-3 space-y-2">
+                {settlements.map((site) => {
+                  const elevM = Math.round(
+                    (site.elevation - config.water.seaLevel) * config.terrain.elevationScale
+                  );
+                  return (
+                    <li key={site.id} className="flex items-baseline justify-between gap-2 text-[11px]">
+                      <span className="truncate font-editorial text-sm italic opacity-90">
+                        {site.name}
+                      </span>
+                      <span className="shrink-0 font-telemetry text-[9px] uppercase opacity-55">
+                        {SETTLEMENT_KIND_LABELS[site.kind]} · +{Math.max(0, elevM)}m
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
 
           {topBiomes.length > 0 && (
             <div className={`mt-5 border-t pt-4 ${hairline}`}>
@@ -1679,6 +1845,12 @@ export function StudioShell() {
     </div>
   );
 }
+
+const SETTLEMENT_KIND_LABELS: Record<SettlementKind, string> = {
+  harbor: 'Harbor',
+  village: 'Village',
+  watchtower: 'Watch',
+};
 
 function MonographRow({ label, value }: { label: string; value: string }) {
   return (

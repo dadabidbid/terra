@@ -15,6 +15,8 @@ export type VisualQuality = 'low' | 'medium' | 'high';
 
 export type StudioBackdrop = 'cerulean' | 'parchment' | 'nocturne';
 
+export type WeatherMode = 'clear' | 'rain' | 'snow';
+
 export type LandformArchetype =
   | 'auto'
   | 'coastal-plains'
@@ -100,8 +102,12 @@ export interface RenderingConfig {
   lighting: LightingConfig;
   visualQuality: VisualQuality;
   vegetationEnabled: boolean;
+  settlementsEnabled: boolean;
   cloudsEnabled: boolean;
   studioBackdrop: StudioBackdrop;
+  weatherMode: WeatherMode;
+  /** Atmospheric mist & horizon fog density in [0, 1]. */
+  fogDensity: number;
 }
 
 /**

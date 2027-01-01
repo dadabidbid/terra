@@ -1,6 +1,15 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { generateWorld } from '@terra/core';
-import { buildTerrainGeometry, recolorTerrainGeometry } from '@terra/renderer';
+import {
+  buildShorelineHeightTexture,
+  buildTerrainGeometry,
+  buildTerrainSurfaceTextures,
+  createTerrainMicroGrainTexture,
+  getVerticalScale,
+  raycastTerrainHeightmap,
+  recolorTerrainGeometry,
+} from '@terra/renderer';
 import { DEFAULT_WORLD_CONFIG, type ViewMode } from '@terra/world-config';
 
 describe('Three.js terrain mesh builder', () => {
@@ -40,5 +49,46 @@ describe('Three.js terrain mesh builder', () => {
     }
 
     geometry.dispose();
+  });
+
+  it('builds downsampled viewport meshes paired with full-res DataTextures and accurate analytical raycasting', () => {
+    const config = {
+      ...DEFAULT_WORLD_CONFIG,
+      general: { ...DEFAULT_WORLD_CONFIG.general, resolution: 256 as const },
+    };
+    const { data } = generateWorld(config);
+    const geometry = buildTerrainGeometry(data, config, 128);
+    const textures = buildTerrainSurfaceTextures(data, config);
+
+    expect(geometry.getAttribute('position').count).toBe(128 * 128);
+    expect(textures.resolution).toBe(256);
+    expect(textures.colorPixels.length).toBe(256 * 256 * 4);
+    expect(textures.normalPixels.length).toBe(256 * 256 * 4);
+
+    // Verify analytical raycast hits center terrain surface accurately
+    const mesh = new THREE.Mesh(geometry);
+    mesh.updateMatrixWorld();
+    const raycaster = new THREE.Raycaster(
+      new THREE.Vector3(0, 10, 0),
+      new THREE.Vector3(0, -1, 0)
+    );
+    const hits: THREE.Intersection[] = [];
+    const verticalScale = getVerticalScale(config.terrain.elevationScale);
+    raycastTerrainHeightmap(mesh, raycaster, hits, data.heightmap, data.resolution, verticalScale);
+
+    expect(hits.length).toBe(1);
+    const centerIdx = 128 * 256 + 128;
+    const expectedY = (data.heightmap[centerIdx] ?? 0) * verticalScale;
+    expect(hits[0]!.point.y).toBeCloseTo(expectedY, 1);
+
+    const shoreTex = buildShorelineHeightTexture(data);
+    const grainTex = createTerrainMicroGrainTexture();
+    expect(shoreTex.image.width).toBe(256);
+    expect(grainTex.image.width).toBe(256);
+
+    shoreTex.dispose();
+    grainTex.dispose();
+    geometry.dispose();
+    textures.dispose();
   });
 });

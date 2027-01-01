@@ -46,6 +46,14 @@ export type { HydraulicErosionParams } from './erosion/erosion';
 export { applyBasicInlandLakes } from './hydrology/lakes';
 export { generateFlowRivers } from './hydrology/rivers';
 export type { RiverNetworkResult } from './hydrology/rivers';
+export { generateProceduralSettlements } from './settlements/generator';
+export type {
+  BuildingKind,
+  SettlementBuilding,
+  SettlementGenerationOptions,
+  SettlementKind,
+  SettlementSite,
+} from './settlements/generator';
 export { generateWorld } from './generation/pipeline';
 export type {
   PipelineProgress,

@@ -45,18 +45,12 @@ export function applyHydraulicErosion(
   const map = heightmap.data;
   if (res < 8 || params.droplets <= 0) return;
 
-  // Precompute a compact 3x3 smooth erosion brush (normalized weights)
-  const brushOffsets = [
-    [-1, -1, 0.0625],
-    [0, -1, 0.125],
-    [1, -1, 0.0625],
-    [-1, 0, 0.125],
-    [0, 0, 0.25],
-    [1, 0, 0.125],
-    [-1, 1, 0.0625],
-    [0, 1, 0.125],
-    [1, 1, 0.0625],
-  ] as const;
+  // Flat typed brush offsets for zero tuple destructuring inside droplet loop
+  const brushOx = new Int8Array([-1, 0, 1, -1, 0, 1, -1, 0, 1]);
+  const brushOy = new Int8Array([-1, -1, -1, 0, 0, 0, 1, 1, 1]);
+  const brushW = new Float32Array([
+    0.0625, 0.125, 0.0625, 0.125, 0.25, 0.125, 0.0625, 0.125, 0.0625,
+  ]);
 
   const maxCoord = res - 2.001;
 
@@ -159,14 +153,14 @@ export function applyHydraulicErosion(
           -deltaHeight
         );
 
-        for (let b = 0; b < brushOffsets.length; b += 1) {
-          const [ox, oy, weight] = brushOffsets[b]!;
-          const bx = nodeX + ox;
-          const by = nodeY + oy;
+        for (let b = 0; b < 9; b += 1) {
+          const bx = nodeX + (brushOx[b] as number);
+          const by = nodeY + (brushOy[b] as number);
           if (bx < 1 || bx >= res - 1 || by < 1 || by >= res - 1) continue;
           const bIdx = by * res + bx;
           const cur = map[bIdx] ?? 0;
-          const delta = Math.min(cur, amountToErode * weight);
+          const take = amountToErode * (brushW[b] as number);
+          const delta = cur < take ? cur : take;
           map[bIdx] = cur - delta;
           sediment += delta;
         }
@@ -202,38 +196,47 @@ export function applyThermalErosion(
       const row = y * res;
       for (let x = 1; x < res - 1; x += 1) {
         const idx = row + x;
-        const h = map[idx] ?? 0;
+        const h = map[idx] as number;
 
-        const neighbors = [idx - 1, idx + 1, idx - res, idx + res];
+        const dL = h - (map[idx - 1] as number);
+        const dR = h - (map[idx + 1] as number);
+        const dD = h - (map[idx - res] as number);
+        const dU = h - (map[idx + res] as number);
+
         let maxDiff = 0;
         let totalExcess = 0;
-        const diffs = [0, 0, 0, 0];
-
-        for (let n = 0; n < 4; n += 1) {
-          const d = h - (map[neighbors[n]!] ?? h);
-          if (d > talusAngle) {
-            diffs[n] = d;
-            totalExcess += d;
-            if (d > maxDiff) maxDiff = d;
-          }
+        if (dL > talusAngle) {
+          totalExcess += dL;
+          if (dL > maxDiff) maxDiff = dL;
+        }
+        if (dR > talusAngle) {
+          totalExcess += dR;
+          if (dR > maxDiff) maxDiff = dR;
+        }
+        if (dD > talusAngle) {
+          totalExcess += dD;
+          if (dD > maxDiff) maxDiff = dD;
+        }
+        if (dU > talusAngle) {
+          totalExcess += dU;
+          if (dU > maxDiff) maxDiff = dU;
         }
 
-        if (totalExcess > 0 && maxDiff > talusAngle) {
+        if (totalExcess > 0) {
           const transfer = strength * (maxDiff - talusAngle) * 0.5;
-          delta[idx] = (delta[idx] ?? 0) - transfer;
-          for (let n = 0; n < 4; n += 1) {
-            const dn = diffs[n] ?? 0;
-            if (dn > 0) {
-              const nIdx = neighbors[n]!;
-              delta[nIdx] = (delta[nIdx] ?? 0) + transfer * (dn / totalExcess);
-            }
-          }
+          const invExcess = transfer / totalExcess;
+          delta[idx] = (delta[idx] as number) - transfer;
+          if (dL > talusAngle) delta[idx - 1] = (delta[idx - 1] as number) + dL * invExcess;
+          if (dR > talusAngle) delta[idx + 1] = (delta[idx + 1] as number) + dR * invExcess;
+          if (dD > talusAngle) delta[idx - res] = (delta[idx - res] as number) + dD * invExcess;
+          if (dU > talusAngle) delta[idx + res] = (delta[idx + res] as number) + dU * invExcess;
         }
       }
     }
 
     for (let i = 0; i < map.length; i += 1) {
-      map[i] = Math.max(0, Math.min(1, (map[i] ?? 0) + (delta[i] ?? 0)));
+      const next = (map[i] as number) + (delta[i] as number);
+      map[i] = next < 0 ? 0 : next > 1 ? 1 : next;
     }
   }
 }

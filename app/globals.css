@@ -73,6 +73,35 @@ body {
   color: var(--terra-cream);
 }
 
+/* Bespoke hairline editorial scrollbars for Atelier drawers */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(165, 188, 214, 0.32) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: rgba(165, 188, 214, 0.32);
+  border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(77, 14, 18, 0.55);
+}
+
+button,
+input[type="range"] {
+  touch-action: manipulation;
+}
+
 .font-editorial {
   font-family: var(--font-serif);
 }

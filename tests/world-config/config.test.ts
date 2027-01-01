@@ -30,12 +30,18 @@ describe('world configuration and presets', () => {
       general: { ...DEFAULT_WORLD_CONFIG.general, seed: '   ' },
       water: { ...DEFAULT_WORLD_CONFIG.water, seaLevel: 1.5 },
       terrain: { ...DEFAULT_WORLD_CONFIG.terrain, noiseOctaves: 0 },
+      rendering: { ...DEFAULT_WORLD_CONFIG.rendering, fogDensity: 1.8 },
     };
 
     const result = validateWorldConfig(invalid);
     expect(result.valid).toBe(false);
     expect(result.issues.map((i) => i.path)).toEqual(
-      expect.arrayContaining(['general.seed', 'water.seaLevel', 'terrain.noiseOctaves'])
+      expect.arrayContaining([
+        'general.seed',
+        'water.seaLevel',
+        'terrain.noiseOctaves',
+        'rendering.fogDensity',
+      ])
     );
   });
 });

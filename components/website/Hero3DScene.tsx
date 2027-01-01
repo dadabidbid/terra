@@ -74,8 +74,11 @@ const HERO_WORLD_CONFIG: WorldConfig = {
     },
     visualQuality: 'high',
     vegetationEnabled: true,
+    settlementsEnabled: false,
     cloudsEnabled: true,
     studioBackdrop: 'nocturne',
+    weatherMode: 'clear',
+    fogDensity: 0.42,
   },
 };
 

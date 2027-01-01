@@ -28,7 +28,7 @@ const CAPABILITIES = [
   {
     number: 'IV',
     name: 'Non-Destructive 3D Atelier',
-    body: 'Full-bleed Three.js studio with endless GLSL Fresnel ocean water, GPU-instanced forests, drifting clouds, 7 non-destructive 3D sculpt brushes with Undo, local IndexedDB archiving, and PNG/JSON/OBJ/GLB export.',
+    body: 'Full-bleed Three.js studio with endless GLSL Fresnel ocean water, live rain and snowfall, atmospheric mist, GPU-instanced forests and settlements, 7 non-destructive 3D sculpt brushes with Undo, turntable showcase mode, local IndexedDB archiving, and PNG/JSON/OBJ/GLB export.',
   },
 ];
 
